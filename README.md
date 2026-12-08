@@ -5,7 +5,9 @@
 
 Pick stocks, get the **max-Sharpe portfolio**: weights, expected return, volatility, and the efficient frontier — as a pie chart and a frontier plot.
 
-**Live demo:** https://epf-plotter.onrender.com/ *(free tier — first load can take ~a minute while it wakes up)*
+**Live demo:** https://epf-plotter.onrender.com/ *(Render free tier; a scheduled keep-alive ping to `/healthz` usually keeps it warm — after a long idle gap the first load can still take ~a minute while it wakes up)*
+
+Operational notes: heavy imports (pandas / PyPortfolioOpt) are **lazy** — the worker boots in seconds and only pays the import cost on the first POST that computes, which is what stops the cold-start timeout on `/`. `GET /healthz` (alias `/health`) is a dependency-free liveness probe; Render uses it as `healthCheckPath`.
 
 ## What it does
 
@@ -56,14 +58,14 @@ forms.py           # ticker text field + multi-file upload (WTForms)
 make_dataframe.py  # yfinance tickers → Date-indexed Close-price DataFrame
 pypf.py            # epf(): max-Sharpe weights + pie/frontier PNGs into static/
 templates/         # about (input), results (allocations + plots), dropdown (ticker help)
-static/            # rendered plt.png (pie) + plt2.png (frontier), overwritten per request
+static/            # per-request pie_*.png / frontier_*.png plots (UUID names, TTL-cleaned)
 render.yaml / Procfile / requirements.txt / .python-version   # Render deploy config
 ```
 
 ## Limitations (honest ones)
 
 - **Past returns don't predict future returns.** Max-Sharpe on historical means often concentrates hard (a synthetic test put 100% in one asset) — treat output as a starting point, not advice.
-- `static/plt.png` and `plt2.png` are **overwritten on every request**, so concurrent users can see each other's plots. Fine for a demo; per-session filenames would fix it.
+- Plots are written with per-request UUID filenames (never shared), and files older than ~2 days are cleaned up opportunistically — but they live in `static/`, so a Render restart/redeploy clears them.
 - yfinance rate-limits aggressive use; obscure tickers (especially non-US without the right suffix like `.NS`) return no data and the app reports it as an error.
 - This is an educational project, not financial advice.
 

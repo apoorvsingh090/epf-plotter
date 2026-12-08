@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Fast `/healthz` (alias `/health`) liveness probe with no heavy imports;
+  wired as Render `healthCheckPath`, plus a best-effort keep-alive workflow
+  that pings it every ~12 minutes so the free-tier service stays warm
+- Security headers (`X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`) via `after_request`
+- "Use sample portfolio" one-click fill on the input form
+
+### Changed
+
+- pandas / yfinance / PyPortfolioOpt now import lazily on the first POST
+  that computes, instead of at worker boot — Render cold starts no longer
+  time out on `GET /` (module attributes like `basic.make_dataframe` still
+  resolve, via PEP 562 `__getattr__`, for tests/tooling)
+
 ### Fixed
 
 - Tests run under bare `pytest` again (repo-root `pytest.ini` with

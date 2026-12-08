@@ -1,15 +1,70 @@
 import os
 import logging
 
-import pandas as pd
-from flask import Flask, flash, render_template, request
+from flask import Flask, flash, jsonify, render_template, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from werkzeug.utils import secure_filename
 
 from forms import dropdown
-from make_dataframe import MAX_TICKERS, make_dataframe, _parse_tickers
-from pypf import epf
+
+# Heavy deps (pandas / yfinance / PyPortfolioOpt+sklearn via pypf) are loaded
+# LAZILY, only when a POST actually computes. The gunicorn worker therefore
+# boots in ~1-2s instead of paying a 20-40s import on Render's free tier,
+# which is what made the first (cold) GET / time out: the spin-up process
+# plus these imports blew past the proxy timeout before Flask answered.
+# Tests may monkeypatch module attributes (basic.make_dataframe, basic.epf);
+# the getters below honour a patched/cached global before importing.
+
+
+def _load(attr, module, member):
+    """Return module-global `attr`, importing it from `module.member` once."""
+    val = globals().get(attr)
+    if val is None:
+        val = getattr(__import__(module), member)
+        globals()[attr] = val
+    return val
+
+
+def _get_pd():
+    val = globals().get("pd")
+    if val is None:
+        import pandas as val
+
+        globals()["pd"] = val
+    return val
+
+
+def _get_parse_tickers():
+    return _load("_parse_tickers", "make_dataframe", "_parse_tickers")
+
+
+def _get_make_dataframe():
+    return _load("make_dataframe", "make_dataframe", "make_dataframe")
+
+
+def _get_max_tickers():
+    return _load("MAX_TICKERS", "make_dataframe", "MAX_TICKERS")
+
+
+def _get_epf():
+    return _load("epf", "pypf", "epf")
+
+
+def __getattr__(name):
+    # PEP 562: external attribute access (basic.make_dataframe, basic.epf,
+    # basic.pd) also resolves lazily so test/tooling imports stay accurate.
+    if name == "pd":
+        return _get_pd()
+    if name == "_parse_tickers":
+        return _get_parse_tickers()
+    if name == "make_dataframe":
+        return _get_make_dataframe()
+    if name == "MAX_TICKERS":
+        return _get_max_tickers()
+    if name == "epf":
+        return _get_epf()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 logging.basicConfig(level=logging.INFO)
 
@@ -36,6 +91,25 @@ limiter = Limiter(
 )
 
 
+@app.after_request
+def _security_headers(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "no-referrer")
+    return resp
+
+
+@app.route("/healthz")
+@app.route("/health")
+def healthz():
+    """Liveness probe for Render (healthCheckPath) and the keep-alive ping.
+
+    Deliberately imports/does nothing heavy: it must answer in milliseconds
+    even on a cold worker, before the lazy pandas/pypfopt imports happen.
+    """
+    return jsonify(status="ok")
+
+
 def _unique_stem(stem, taken):
     """Make an asset column name unique against already-used names."""
     candidate = stem or "UPLOAD"
@@ -54,6 +128,7 @@ def _csv_to_series(file_storage, taken):
     becomes one asset. File is read in-memory; nothing is saved to disk.
     The asset name is de-duplicated against names already in play.
     """
+    pd = _get_pd()
     filename = secure_filename(file_storage.filename or "")
     if not filename:
         raise ValueError("Empty upload filename.")
@@ -100,7 +175,8 @@ def _csv_to_series(file_storage, taken):
 def hello():
     form = dropdown(request.form)
     if request.method == "POST":
-        tickers = _parse_tickers(form.ticker.data)
+        pd = _get_pd()
+        tickers = _get_parse_tickers()(form.ticker.data)
         uploads = [f for f in request.files.getlist("upload") if f and f.filename]
 
         if not tickers and not uploads:
@@ -110,7 +186,7 @@ def hello():
         try:
             df = None
             if tickers:
-                df = make_dataframe(tickers)
+                df = _get_make_dataframe()(tickers)
 
             taken = set(tickers)
             for f in uploads:
@@ -132,12 +208,13 @@ def hello():
             df = df.sort_index().dropna(how="any")
             if df.empty or len(df) < 2:
                 raise ValueError("Not enough overlapping dates across tickers/CSVs.")
-            if df.shape[1] > MAX_TICKERS:
+            max_tickers = _get_max_tickers()
+            if df.shape[1] > max_tickers:
                 raise ValueError(
-                    f"Too many assets ({df.shape[1]}). Use {MAX_TICKERS} or fewer tickers/CSVs."
+                    f"Too many assets ({df.shape[1]}). Use {max_tickers} or fewer tickers/CSVs."
                 )
 
-            weights, cla_perf, pie_name, frontier_name = epf(df, static_dir=STATIC_DIR)
+            weights, cla_perf, pie_name, frontier_name = _get_epf()(df, static_dir=STATIC_DIR)
             return render_template(
                 "results.html", data=weights,
                 cla_perf=cla_perf, pie_name=pie_name, frontier_name=frontier_name,

@@ -17,7 +17,7 @@
 				<div class="form-group">
 					<label>Tickers (comma-separated yfinance symbols)</label><br>
 					{{form.ticker(size=60)}}
-					<br><small>e.g. AAPL, MSFT, RELIANCE.NS &nbsp;|&nbsp; <a href="/reference" target="_blank">Ticker help</a></small>
+					<br><small>e.g. AAPL, MSFT, RELIANCE.NS &nbsp;|&nbsp; <a href="/reference" target="_blank">Ticker help</a> &nbsp;|&nbsp; <a href="#" onclick="document.getElementById('ticker').value='AAPL, MSFT, RELIANCE.NS, TCS.NS'; return false;">Use sample portfolio</a></small>
 					<br><br>
 					<label>Or upload CSVs (each with Date + Close columns)</label><br>
 					{{form.upload()}}

@@ -167,6 +167,16 @@ def test_get_root_renders_200(client):
     assert r.status_code == 200
 
 
+def test_healthz_ok_and_alias(client):
+    # Render healthCheckPath + keep-alive workflow hit this; it must be a
+    # fast 200 with no computation (the lazy-import design point).
+    for path in ("/healthz", "/health"):
+        r = client.get(path)
+        assert r.status_code == 200
+        assert r.get_json() == {"status": "ok"}
+    assert r.headers.get("X-Content-Type-Options") == "nosniff"
+
+
 def test_post_with_tickers_mocked(client, monkeypatch, tmp_path):
     df = _fixture_close(days=500)
 
