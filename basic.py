@@ -161,7 +161,13 @@ def _csv_to_series(file_storage, taken):
             raise ValueError(f"{filename}: need a 'Close' column.")
         close_col = numeric[0]
 
-    out = pd.DataFrame({"Date": pd.to_datetime(data["Date"]), asset: data[close_col]})
+    # Coerce closes to numeric: quoted CSV numbers ("1,234.5") otherwise
+    # stay strings and fail deep inside the optimizer with a useless error.
+    closes = pd.to_numeric(
+        data[close_col].astype(str).str.replace(",", "", regex=False),
+        errors="coerce",
+    )
+    out = pd.DataFrame({"Date": pd.to_datetime(data["Date"]), asset: closes})
     # A duplicated date would inject a spurious 0%-return row into the
     # optimisation, so keep the last occurrence (most recently filed value).
     out = out.dropna().drop_duplicates(subset="Date", keep="last").sort_values("Date")
@@ -182,6 +188,16 @@ def hello():
         if not tickers and not uploads:
             flash("Enter yfinance tickers and/or upload CSVs.")
             return render_template("about.html", title="EPF", form=form)
+
+        # Cap total assets BEFORE parsing/downloading anything: otherwise
+        # 100 tiny uploads are fully read+merged before rejection below.
+        max_tickers = _get_max_tickers()
+        if len(tickers) + len(uploads) > max_tickers:
+            flash(
+                f"Too many assets ({len(tickers) + len(uploads)}). "
+                f"Use {max_tickers} or fewer tickers/CSVs."
+            )
+            return render_template("about.html", title="EPF", form=form), 400
 
         try:
             df = None
@@ -208,7 +224,6 @@ def hello():
             df = df.sort_index().dropna(how="any")
             if df.empty or len(df) < 2:
                 raise ValueError("Not enough overlapping dates across tickers/CSVs.")
-            max_tickers = _get_max_tickers()
             if df.shape[1] > max_tickers:
                 raise ValueError(
                     f"Too many assets ({df.shape[1]}). Use {max_tickers} or fewer tickers/CSVs."
@@ -219,6 +234,13 @@ def hello():
                 "results.html", data=weights,
                 cla_perf=cla_perf, pie_name=pie_name, frontier_name=frontier_name,
             )
+        except ValueError as e:
+            # User-facing validation errors (unknown ticker, bad CSV shape,
+            # too many assets) carry precise messages — show them (capped)
+            # instead of one generic failure for every mistake.
+            app.logger.info("EPF validation failed: %s", e)
+            flash(f"Could not compute: {str(e)[:300]}")
+            return render_template("about.html", title="EPF", form=form), 400
         except Exception:
             app.logger.exception("EPF request failed")
             flash("That didn't compute. Check the CSVs/tickers and try again.")

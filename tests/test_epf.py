@@ -195,6 +195,29 @@ def test_post_empty_shows_flash(client):
     assert b"Enter yfinance tickers" in r.data
 
 
+def test_csv_to_series_quoted_numbers_coerced():
+    csv_text = 'Date,Close\n2026-01-01,"1,234.5"\n2026-01-02,"1,250.0"\n2026-01-03,1255\n'
+    out, asset = basic._csv_to_series(_FakeFile("quoted.csv", csv_text), set())
+    assert out[asset].tolist() == [1234.5, 1250.0, 1255.0]
+
+
+def test_post_invalid_ticker_message_shown(client, monkeypatch):
+    def boom(tickers, period="5y", interval="1d"):
+        raise ValueError("yfinance returned no usable data for: ZZZ")
+
+    monkeypatch.setattr(basic, "make_dataframe", boom)
+    r = client.post("/", data={"ticker": "ZZZ"}, content_type="multipart/form-data")
+    assert r.status_code == 400
+    assert b"no usable data for: ZZZ" in r.data
+
+
+def test_post_too_many_uploads_rejected_before_parsing(client):
+    files = {"upload": [(io.BytesIO(b"junk"), f"f{i}.csv") for i in range(31)]}
+    r = client.post("/", data=files, content_type="multipart/form-data")
+    assert r.status_code == 400
+    assert b"Too many assets (31)" in r.data
+
+
 def test_post_too_many_total_assets_rejected(client, monkeypatch):
     df = _fixture_close(days=500, tickers=tuple(f"T{i:02d}" for i in range(31)))
 
