@@ -1,22 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Your Portfolio — EPF Plotter{% endblock %}
 {% block content %}
-<a href="/">Home</a>
-<center>
-	<h1>EPF</h1>
-	{% for i in data %}
-	{{i}} : {{(100*data[i])|round(2)}}%
-	<br>
-	{% endfor %}
-	<br>
-	Annualised Return : {{ cla_perf[0]|round(5) }}
-	<br>
-	Risk(Volatility) : {{ cla_perf[1]|round(5) }}
-	<br>
-	Sharpe Ratio: {{ cla_perf[2]|round(5) }}
-	<br>
-	<img src="{{ url_for('static', filename=pie_name) }}" width="600" height="600"
-	     alt="Portfolio allocation pie chart">
-	<br>
-	<img src="{{ url_for('static', filename=frontier_name) }}" width="600" height="400"
-	     alt="Efficient frontier">
-</center>
+<div class="hero" style="padding-bottom:6px">
+  <p class="pill" style="margin-bottom:14px"><a href="/">← New portfolio</a></p>
+  <h2>Your <span class="grad-text">max-Sharpe</span> portfolio</h2>
+</div>
+
+<div class="metrics">
+  <div class="metric"><div class="k">Annualised Return</div><div class="v">{{ cla_perf[0]|round(5) }}</div></div>
+  <div class="metric"><div class="k">Risk (Volatility)</div><div class="v">{{ cla_perf[1]|round(5) }}</div></div>
+  <div class="metric"><div class="k">Sharpe Ratio</div><div class="v grad-text">{{ cla_perf[2]|round(5) }}</div></div>
+</div>
+
+<div class="card">
+  <h3>Allocation</h3>
+  {% for i in data %}
+  <div class="alloc-row">
+    <span class="nm" title="{{i}}">{{i}}</span>
+    <span class="track"><i style="width: {{ (100*data[i])|round(2) }}%"></i></span>
+    <span class="pc">{{(100*data[i])|round(2)}}%</span>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="plots">
+  <figure class="plot">
+    <img src="{{ url_for('static', filename=pie_name) }}" width="600" height="600" alt="Portfolio allocation pie chart">
+  </figure>
+  <figure class="plot">
+    <img src="{{ url_for('static', filename=frontier_name) }}" width="600" height="400" alt="Efficient frontier">
+  </figure>
+</div>
+
+<p class="note">Historical estimates (5y daily, split/dividend-adjusted), risk-free rate 0 to match the CLA tangency objective. Educational output — not financial advice.</p>
+<p style="text-align:center;margin-top:18px"><a class="btn" href="/">← Build another portfolio</a></p>
 {% endblock %}

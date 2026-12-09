@@ -1,13 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Ticker Reference — EPF Plotter{% endblock %}
 {% block content %}
-<a href="/">Home</a>
-<h1>Ticker reference (yfinance)</h1>
-<p>Enter Yahoo Finance symbols, comma-separated. Examples:</p>
-<ul>
-  <li>US: <code>AAPL, MSFT, GOOGL</code></li>
-  <li>India NSE: <code>RELIANCE.NS, TCS.NS, INFY.NS</code></li>
-  <li>India BSE: <code>RELIANCE.BO</code></li>
-  <li>Indices/FX/Crypto: <code>^GSPC, EURUSD=X, BTC-USD</code></li>
-</ul>
-<p>Data is fetched daily (5y history). Symbols are case-insensitive.</p>
-<p>CSV upload alternative: each file must have <code>Date,Close</code> columns. The filename (without extension) becomes the asset name.</p>
+<div class="hero" style="padding-bottom:18px">
+  <h2>Ticker <span class="grad-text">reference</span></h2>
+  <p>Enter Yahoo Finance symbols, comma-separated. Symbols are case-insensitive; data is fetched daily (5y history).</p>
+</div>
+<div class="card">
+  <h3>Examples</h3>
+  <p style="margin-bottom:14px">US: <code class="chip">AAPL</code> <code class="chip">MSFT</code> <code class="chip">GOOGL</code></p>
+  <p style="margin-bottom:14px">India NSE: <code class="chip">RELIANCE.NS</code> <code class="chip">TCS.NS</code> <code class="chip">INFY.NS</code></p>
+  <p style="margin-bottom:14px">India BSE: <code class="chip">RELIANCE.BO</code></p>
+  <p style="margin-bottom:22px">Indices / FX / Crypto: <code class="chip">^GSPC</code> <code class="chip">EURUSD=X</code> <code class="chip">BTC-USD</code></p>
+  <h3>CSV upload alternative</h3>
+  <p style="color:var(--dim)">Each file must have <code class="chip">Date,Close</code> columns. The filename (without extension) becomes the asset name; tickers and CSVs can be mixed in one portfolio.</p>
+</div>
+<p style="text-align:center;margin-top:20px"><a class="btn" href="/">← Back to optimizer</a></p>
 {% endblock %}

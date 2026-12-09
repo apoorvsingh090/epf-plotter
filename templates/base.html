@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="description" content="EPF Plotter: max-Sharpe portfolio optimizer. Enter yfinance tickers or upload CSVs, get allocations, expected return/volatility and the efficient frontier. Educational tool, not financial advice."/>
+<meta name="theme-color" content="#05070d"/>
+<title>{% block title %}EPF Plotter — Max-Sharpe Portfolio Optimizer{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#05070d; --panel:rgba(255,255,255,.035); --panel2:rgba(255,255,255,.06);
+  --line:rgba(255,255,255,.09); --txt:#e8ecf5; --dim:#9aa3b8; --faint:#626b82;
+  --blue:#7aa2f7; --violet:#bb9af7; --pink:#f7768e; --peach:#e8a87c; --green:#74c69d;
+  --grad:linear-gradient(92deg,#7aa2f7,#bb9af7 38%,#f7768e 72%,#e8a87c);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.55;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+   radial-gradient(900px 500px at 18% -10%, rgba(122,162,247,.14), transparent 60%),
+   radial-gradient(800px 480px at 88% 0%, rgba(247,118,142,.10), transparent 60%),
+   radial-gradient(700px 600px at 50% 115%, rgba(187,154,247,.10), transparent 60%);}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px);
+  background-size:44px 44px;}
+a{color:#7aa2f7;text-decoration:none}
+a:hover{text-decoration:underline}
+button,input{font-family:inherit}
+.mono{font-family:"JetBrains Mono",monospace}
+.grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+:focus-visible{outline:2px solid var(--violet);outline-offset:3px;border-radius:8px}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
+  html{scroll-behavior:auto}
+}
+/* header */
+header.top{position:sticky;top:0;z-index:50;backdrop-filter:blur(16px);background:rgba(5,7,13,.82);border-bottom:1px solid var(--line)}
+.topbar{max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:12px 22px}
+.orb{width:36px;height:36px;flex:none;border-radius:50%;background:conic-gradient(from 210deg,#7aa2f7,#bb9af7,#f7768e,#e8a87c,#74c69d,#7aa2f7);box-shadow:0 0 22px rgba(187,154,247,.55);animation:spin 14s linear infinite;position:relative}
+.orb::after{content:"";position:absolute;inset:9px;border-radius:50%;background:#05070d}
+@keyframes spin{to{transform:rotate(360deg)}}
+.brand h1{font-family:"Space Grotesk";font-size:19px;letter-spacing:.22em;font-weight:700;line-height:1.1}
+.brand small{display:block;font-size:10px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+.pill{display:inline-flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 13px;font-size:12.5px;color:var(--dim);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.spacer{flex:1}
+/* layout */
+.wrap{max-width:1100px;margin:0 auto;padding:34px 22px 60px;position:relative;z-index:1}
+.hero{text-align:center;padding:26px 10px 30px}
+.hero h2{font-family:"Space Grotesk";font-size:clamp(32px,5.4vw,54px);font-weight:700;letter-spacing:-.02em;line-height:1.08}
+.hero p{color:var(--dim);max-width:620px;margin:16px auto 0;font-size:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;backdrop-filter:blur(8px)}
+.card h3{font-family:"Space Grotesk";font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:12px}
+form .field{margin-bottom:18px}
+label.flabel{display:block;font-weight:600;font-size:14px;margin-bottom:8px}
+label.flabel .opt{color:var(--faint);font-weight:400}
+input[type=text]{width:100%;background:rgba(5,7,13,.6);border:1px solid var(--line);border-radius:12px;color:var(--txt);padding:13px 15px;font-size:15px;font-family:"JetBrains Mono",monospace}
+input[type=text]::placeholder{color:var(--faint)}
+input[type=text]:focus{border-color:rgba(187,154,247,.6);outline:none;box-shadow:0 0 0 3px rgba(187,154,247,.18)}
+input[type=file]{color:var(--dim);font-size:13.5px}
+.help{color:var(--faint);font-size:13px;margin-top:8px}
+.help a{color:var(--violet)}
+.btn{display:inline-block;border:1px solid var(--line);background:var(--panel2);color:var(--txt);border-radius:999px;padding:10px 22px;font-size:14px;font-weight:600;cursor:pointer;transition:.18s}
+.btn:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.25);text-decoration:none}
+.btn-primary{background:var(--grad);color:#0a0614;border:none;box-shadow:0 4px 24px rgba(187,154,247,.35);font-size:15px;padding:12px 30px}
+.btn-primary:hover{box-shadow:0 6px 32px rgba(247,118,142,.45)}
+.flash{border:1px solid rgba(247,118,142,.5);background:rgba(247,118,142,.12);color:#ffd7de;border-radius:14px;padding:13px 17px;margin-bottom:18px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
+@media(max-width:760px){.steps{grid-template-columns:1fr}}
+.step b{font-family:"JetBrains Mono";color:var(--violet)}
+.step p{color:var(--dim);font-size:13.5px;margin-top:6px}
+.note{color:var(--faint);font-size:12.5px;text-align:center;margin-top:26px}
+/* results */
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}
+@media(max-width:760px){.metrics{grid-template-columns:1fr}}
+.metric{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.metric .k{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.metric .v{font-family:"JetBrains Mono";font-size:27px;font-weight:600;margin-top:6px}
+.alloc-row{display:grid;grid-template-columns:150px 1fr 74px;gap:12px;align-items:center;padding:7px 0}
+.alloc-row .nm{font-family:"JetBrains Mono";font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alloc-row .pc{font-family:"JetBrains Mono";font-size:13.5px;text-align:right;color:var(--dim)}
+.track{height:10px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.track>i{display:block;height:100%;background:var(--grad);border-radius:99px}
+.plots{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+@media(max-width:860px){.plots{grid-template-columns:1fr}}
+.plot{background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:18px;padding:10px}
+.plot img{width:100%;height:auto;display:block;border-radius:10px}
+code.chip{font-family:"JetBrains Mono";background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:2px 8px;font-size:13px;color:var(--txt)}
+footer{border-top:1px solid var(--line);color:var(--faint);font-size:12.5px}
+.footbar{max-width:1100px;margin:0 auto;padding:16px 22px;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="topbar">
+    <div class="orb" aria-hidden="true"></div>
+    <div class="brand">
+      <h1>EPF PLOTTER</h1>
+      <small>Max-Sharpe optimizer</small>
+    </div>
+    <div class="spacer"></div>
+    <span class="pill"><span class="dot" aria-hidden="true"></span>Live demo</span>
+    <a class="pill" href="https://github.com/apoorvsingh090/epf-plotter" target="_blank" rel="noopener">GitHub ↗</a>
+  </div>
+</header>
+<main class="wrap">
+{% block content %}{% endblock %}
+</main>
+<footer>
+  <div class="footbar">
+    <span>EPF Plotter — educational tool, not financial advice. Past returns don't predict future returns.</span>
+    <div class="spacer"></div>
+    <a href="/reference">Ticker reference</a>
+    <a href="https://github.com/apoorvsingh090/epf-plotter" target="_blank" rel="noopener">Source</a>
+  </div>
+</footer>
+</body>
+</html>

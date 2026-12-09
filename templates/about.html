@@ -1,32 +1,45 @@
-
+{% extends "base.html" %}
 {% block content %}
-<center>
-<h2>EPF Plotter</h2>
-<h3>Stock picking is an art...the rest isn't</h3>
-	<div class="content-section">
-		{% with messages = get_flashed_messages() %}
-		{% if messages %}
-			{% for m in messages %}
-			<p style="color:red">{{ m }}</p>
-			{% endfor %}
-		{% endif %}
-		{% endwith %}
-		<form method="POST" enctype="multipart/form-data">
-			{{form.hidden_tag()}}
-			<fieldset class="form-group">
-				<div class="form-group">
-					<label>Tickers (comma-separated yfinance symbols)</label><br>
-					{{form.ticker(size=60)}}
-					<br><small>e.g. AAPL, MSFT, RELIANCE.NS &nbsp;|&nbsp; <a href="/reference" target="_blank">Ticker help</a> &nbsp;|&nbsp; <a href="#" onclick="document.getElementById('ticker').value='AAPL, MSFT, RELIANCE.NS, TCS.NS'; return false;">Use sample portfolio</a></small>
-					<br><br>
-					<label>Or upload CSVs (each with Date + Close columns)</label><br>
-					{{form.upload()}}
-					<br><br>
-					{{form.submit()}}
-					<br>
-					</center>
-				</div>
-			</fieldset>
-		</form>
-	</div>
+<div class="hero">
+  <h2>Stock picking is an art.<br/><span class="grad-text">The rest is math.</span></h2>
+  <p>Enter yfinance tickers and/or upload CSVs — get the max-Sharpe allocation, annualised return &amp; volatility, and the efficient frontier.</p>
+</div>
+
+{% with messages = get_flashed_messages() %}
+{% if messages %}
+{% for m in messages %}
+<div class="flash" role="alert">{{ m }}</div>
+{% endfor %}
+{% endif %}
+{% endwith %}
+
+<div class="card">
+  <h3>Build your portfolio</h3>
+  <form method="POST" enctype="multipart/form-data">
+    {{form.hidden_tag()}}
+    <div class="field">
+      <label class="flabel" for="ticker">Tickers <span class="opt">(comma-separated yfinance symbols)</span></label>
+      {{form.ticker(size=60)}}
+      <p class="help">e.g. <span class="mono">AAPL, MSFT, RELIANCE.NS</span> ·
+        <a href="#" onclick="document.getElementById('ticker').value='AAPL, MSFT, RELIANCE.NS, TCS.NS'; return false;">Use sample portfolio</a> ·
+        <a href="/reference" target="_blank">Ticker help</a></p>
+    </div>
+    <div class="field">
+      <label class="flabel" for="upload">Upload CSVs <span class="opt">(each with Date + Close columns; filename becomes the asset name)</span></label>
+      {{form.upload()}}
+    </div>
+    {{form.submit(class="btn btn-primary")}}
+  </form>
+</div>
+
+<div class="steps">
+  <div class="card step"><b>01</b><h3 style="margin:8px 0 0">Enter tickers</h3>
+    <p>US, NSE (`.NS`), BSE (`.BO`), indices &amp; crypto — or mix tickers with your own CSVs.</p></div>
+  <div class="card step"><b>02</b><h3 style="margin:8px 0 0">We compute max-Sharpe</h3>
+    <p>5y daily closes (split/dividend-adjusted), Ledoit-Wolf covariance shrinkage, CLA tangency portfolio.</p></div>
+  <div class="card step"><b>03</b><h3 style="margin:8px 0 0">See the frontier</h3>
+    <p>Allocations as bars + pie, headline return/volatility/Sharpe, and the efficient-frontier curve.</p></div>
+</div>
+
+<p class="note">Max-Sharpe on historical means often concentrates hard — treat output as a starting point, not advice. Up to 30 assets per request.</p>
 {% endblock content %}
