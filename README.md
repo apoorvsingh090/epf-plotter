@@ -1,13 +1,35 @@
-# EPF Plotter
+<p align="center">
+  <a href="https://github.com/apoorvsingh090/epf-plotter/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/apoorvsingh090/epf-plotter/ci.yml?branch=main" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
+  <a href="https://epf-plotter.onrender.com/"><img src="https://img.shields.io/badge/live-Render-46e3b7" alt="Live on Render"></a>
+</p>
 
-[![CI](https://img.shields.io/github/actions/workflow/status/apoorvsingh090/epf-plotter/ci.yml?branch=main)](https://github.com/apoorvsingh090/epf-plotter/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+# EPF Plotter — the max-Sharpe portfolio, minus the spreadsheet
 
-Pick stocks, get the **max-Sharpe portfolio**: weights, expected return, volatility, and the efficient frontier — as a pie chart and a frontier plot.
+> **Stock picking is an art. The rest is math.**
+> Enter tickers or upload CSVs; get the allocation a mean-variance optimizer
+> would defend — weights, expected return, volatility, Sharpe, and the frontier.
 
-**Live demo:** https://epf-plotter.onrender.com/ *(Render free tier; a scheduled keep-alive ping to `/healthz` usually keeps it warm — after a long idle gap the first load can still take ~a minute while it wakes up)*
+> **Live demo: https://epf-plotter.onrender.com**
+> *(Render free tier; a keep-alive ping to `/healthz` usually keeps it warm — after a long idle gap the first load can take ~a minute while it wakes up.)*
 
-Operational notes: heavy imports (pandas / PyPortfolioOpt) are **lazy** — the worker boots in seconds and only pays the import cost on the first POST that computes, which is what stops the cold-start timeout on `/`. `GET /healthz` (alias `/health`) is a dependency-free liveness probe; Render uses it as `healthCheckPath`.
+| Doing it by hand | EPF Plotter |
+|---|---|
+| Copy-pasting prices into a spreadsheet, formulas drifting | yfinance pulls 5y of split/dividend-adjusted closes for you |
+| Guessing weights ("25% each feels balanced") | Max-Sharpe tangency portfolio (CLA), Ledoit-Wolf shrinkage covariance |
+| One number, no risk context | Return **and** volatility **and** Sharpe, plus the frontier curve |
+| CSVs need manual alignment | Uploads merge onto overlapping trading dates automatically |
+| Single-asset edge cases break formulas | Handled explicitly (100% allocation, no fake frontier) |
+
+## What you'll see when you open it
+
+![EPF Plotter home](screenshots/epf-home.png)
+
+- **Build Your Portfolio** — tickers and/or CSV uploads in one form, with a one-click sample portfolio (`AAPL, MSFT, RELIANCE.NS, TCS.NS`)
+- **Headline metrics** — annualised return, volatility, Sharpe on the results page (risk-free rate 0, matching the CLA objective — documented, not hidden)
+- **Allocation bars + pie** — and the **efficient frontier** plot, per-request (UUID-named files; concurrent users never see each other's charts)
+
+*Deploy notes:* heavy imports (pandas / PyPortfolioOpt) are **lazy** — the worker boots in seconds and only pays the import cost on the first POST that computes, which is what stops the cold-start timeout on `/`. `GET /healthz` (alias `/health`) is a dependency-free liveness probe; Render uses it as `healthCheckPath`.
 
 ## What it does
 
